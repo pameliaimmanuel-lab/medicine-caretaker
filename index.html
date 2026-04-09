@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>LifeLine AI</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial;
+    background: #0f172a;
+    color: white;
+}
+
+/* HEADER */
+.header {
+    background: #1e293b;
+    padding: 15px;
+    text-align: center;
+    font-size: 26px;
+    font-weight: bold;
+}
+
+/* LOGIN */
+.login-container {
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: linear-gradient(135deg, #4facfe, #00f2fe);
+}
+
+.login-card {
+    background: white;
+    padding: 30px;
+    border-radius: 15px;
+    text-align: center;
+    width: 300px;
+    box-shadow: 0px 5px 20px rgba(0,0,0,0.3);
+}
+
+.login-card h2 { color: black; }
+.login-card p { color: gray; }
+
+.login-card input, .login-card select {
+    width: 90%;
+    padding: 10px;
+    margin: 10px;
+    border-radius: 5px;
+    border: 1px solid #ccc;
+}
+
+.login-card button {
+    width: 95%;
+    padding: 10px;
+    background: #4facfe;
+    color: white;
+    border-radius: 5px;
+    border: none;
+    cursor: pointer;
+}
+
+/* MAIN */
+.container { padding: 20px; }
+
+.card {
+    background: #1e293b;
+    padding: 15px;
+    margin: 10px;
+    border-radius: 10px;
+    display: inline-block;
+    width: 280px;
+}
+
+button {
+    padding: 10px;
+    margin: 5px;
+    border-radius: 5px;
+    border: none;
+    cursor: pointer;
+}
+
+.add-btn { background: #22c55e; color: white; }
+.taken { background: #3b82f6; color: white; }
+.missed { background: #ef4444; color: white; }
+
+/* STATS */
+.stats {
+    display: flex;
+    justify-content: space-around;
+    margin: 20px;
+}
+
+.stat-box {
+    background: #1e293b;
+    padding: 15px;
+    border-radius: 10px;
+    width: 30%;
+}
+
+/* CHATBOT */
+#chatbox {
+    position: fixed;
+    bottom: 10px;
+    right: 10px;
+    width: 260px;
+    background: #1e293b;
+    padding: 10px;
+    border-radius: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div id="login" class="login-container">
+    <div class="login-card">
+        <h1 style="font-size:40px;">🩺</h1>
+        <h2>LifeLine AI</h2>
+        <p>Voice-Based Patient Monitoring System</p>
+
+        <input id="username" placeholder="👤 Enter your name"><br>
+
+        <select id="role">
+            <option value="doctor">🧑‍⚕️ Doctor</option>
+            <option value="patient">👤 Patient</option>
+        </select><br>
+
+        <button onclick="login()">Login</button>
+    </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app" style="display:none;">
+    <div class="header">🩺 LifeLine AI</div>
+
+    <div class="container">
+
+        <div class="stats">
+            <div class="stat-box" id="total"></div>
+            <div class="stat-box" id="highRisk"></div>
+        </div>
+
+        <div id="doctorPanel" style="display:none;">
+            <input id="pname" placeholder="Patient Name">
+            <button class="add-btn" onclick="addPatient()">Add Patient</button>
+        </div>
+
+        <div id="patients"></div>
+
+        <canvas id="chart"></canvas>
+    </div>
+</div>
+
+<!-- CHATBOT -->
+<div id="chatbox">
+    <b>🤖 AI Assistant</b><br>
+    <input id="chatInput" placeholder="Ask...">
+    <button onclick="chat()">Send</button>
+    <p id="chatOutput"></p>
+</div>
+
+<script>
+let role = "";
+let patients = [];
+
+// LOGIN
+function login() {
+    role = document.getElementById("role").value;
+
+    document.getElementById("login").style.display = "none";
+    document.getElementById("app").style.display = "block";
+
+    if (role === "doctor") {
+        document.getElementById("doctorPanel").style.display = "block";
+    }
+
+    alert("Login Successful!");
+}
+
+// ADD PATIENT
+function addPatient() {
+    let name = document.getElementById("pname").value;
+
+    if (!name) return alert("Enter name");
+
+    patients.push({
+        id: Date.now(),
+        name,
+        score: 100,
+        missed: 0
+    });
+
+    updateAll();
+}
+
+// RISK LOGIC
+function getRisk(p) {
+    if (p.missed >= 3) return "HIGH";
+    if (p.missed >= 2) return "MEDIUM";
+    return "LOW";
+}
+
+// UPDATE STATUS (VOICE SYSTEM)
+function update(id, status) {
+    let p = patients.find(x => x.id === id);
+
+    if (status === "missed") {
+        p.missed++;
+        p.score -= 10;
+
+        // Voice reminder for elderly
+        speak("Reminder: Please take your medicine now");
+    }
+
+    let risk = getRisk(p);
+
+    if (risk === "HIGH") {
+        alert("🚨 High Risk! Doctor Alert!");
+        speak("High risk detected. Please contact your doctor immediately");
+    }
+
+    if (risk === "MEDIUM") {
+        alert("⚠️ Reminder!");
+    }
+
+    updateAll();
+}
+
+// UPDATE ALL
+function updateAll() {
+    display();
+    updateChart();
+
+    let high = patients.filter(p => getRisk(p) === "HIGH").length;
+
+    document.getElementById("total").innerHTML =
+        `<h3>Total Patients</h3><p>${patients.length}</p>`;
+
+    document.getElementById("highRisk").innerHTML =
+        `<h3>High Risk</h3><p style="color:red">${high}</p>`;
+}
+
+// DISPLAY
+function display() {
+    let html = "";
+
+    patients.forEach(p => {
+        html += `
+        <div class="card">
+            <h3>${p.name}</h3>
+            <p>Score: ${p.score}</p>
+            <p>Risk: ${getRisk(p)}</p>
+            <p><b>AI:</b> ${
+                getRisk(p) === "HIGH" ? "Immediate care needed" :
+                getRisk(p) === "MEDIUM" ? "Monitor closely" :
+                "Stable"
+            }</p>
+
+            <button class="taken" onclick="update(${p.id}, 'taken')">Taken</button>
+            <button class="missed" onclick="update(${p.id}, 'missed')">Missed</button>
+        </div>`;
+    });
+
+    document.getElementById("patients").innerHTML = html;
+}
+
+// CHART
+let chart = new Chart(document.getElementById("chart"), {
+    type: "bar",
+    data: { labels: [], datasets: [{ label: "Score", data: [] }] }
+});
+
+function updateChart() {
+    chart.data.labels = patients.map(p => p.name);
+    chart.data.datasets[0].data = patients.map(p => p.score);
+    chart.update();
+}
+
+// VOICE FUNCTION
+function speak(text) {
+    let s = new SpeechSynthesisUtterance(text);
+    speechSynthesis.speak(s);
+}
+
+// CHATBOT
+function chat() {
+    let input = document.getElementById("chatInput").value;
+    let output = "I help with patient care.";
+
+    if (input.includes("risk")) output = "High risk needs urgent care.";
+    if (input.includes("missed")) output = "Take medicine on time.";
+
+    document.getElementById("chatOutput").innerText = output;
+}
+</script>
+
+</body>
+</html>
